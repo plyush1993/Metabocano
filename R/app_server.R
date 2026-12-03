@@ -8163,7 +8163,7 @@ heatmap_brush_action <- function(df, output) {
 
       tags$p(
         class = "small-note",
-        "Click a cell in either heatmap to inspect its feature information."
+        "Click a cell in the full heatmap to inspect its feature information."
       )
     )
   })
