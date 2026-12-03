@@ -2073,6 +2073,45 @@ annotation_panel <- function(
 # ----------------------------- UI -----------------------------------------
 
 ui <- fluidPage(
+
+  # Defer dynamic heatmap popup startup until its browser handlers are ready.
+  tags$head(tags$script(HTML("
+    (function () {
+      // Dynamic heatmap modals can announce startup before their ready
+      // callbacks have registered the package's reset-message handler.
+      var forwarding = Object.create(null);
+      $(document).on('shiny:inputchanged.metabocanoHeatmapModal', function (event) {
+        var name = event.name || '';
+        if (!/^ht[0-9]+_heatmap_modal_open$/.test(name) || forwarding[name]) return;
+        event.preventDefault();
+        var id = name.replace(/_heatmap_modal_open$/, '');
+        var value = event.value;
+        $(function () {
+          setTimeout(function () {
+            if (!document.getElementById(id + '_heatmap_modal')) return;
+            forwarding[name] = true;
+            try {
+              Shiny.setInputValue(name, value, {priority: 'event'});
+            } finally {
+              delete forwarding[name];
+            }
+            // Retry the reset acknowledgement once, only for a bound,
+            // still-uninitialized popup. Never poll or rebuild the main plot.
+            setTimeout(function () {
+              var modal = document.getElementById(id + '_heatmap_modal');
+              var plot = document.getElementById(id + '_heatmap');
+              var control = document.getElementById(id + '_heatmap_control');
+              if (!modal || !plot || !control) return;
+              if (!plot.classList.contains('shiny-bound-output')) return;
+              if (plot.querySelector('img')) return;
+              if (window.getComputedStyle(control).display !== 'none') return;
+              Shiny.setInputValue(id + '_reset_ui_done', Math.random(), {priority: 'event'});
+            }, 1000);
+          }, 0);
+        });
+      });
+    })();
+"))),
   useShinyjs(),
 
   tags$head(
@@ -10990,7 +11029,7 @@ heatmap_brush_action <- function(df, output) {
 
       tags$p(
         class = "small-note",
-        "Click a cell in either heatmap to inspect its feature information."
+        "Click a cell in the full heatmap to inspect its feature information."
       )
     )
   })
